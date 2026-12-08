@@ -115,6 +115,19 @@
   .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
   .tools span{font-size:11px;letter-spacing:.08em;padding:5px 10px;border:1px solid var(--line);border-radius:999px;color:#cfccc5}
 
+  /* showreel */
+  .reel{padding-top:100px}
+  .reel-player{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#000;cursor:pointer;box-shadow:0 30px 80px rgba(227,38,47,.12)}
+  .reel-player img,.reel-player iframe{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0}
+  .reel-player:hover img{transform:scale(1.03)}
+  .reel-player img{transition:transform .6s}
+  .reel-play{opacity:1;transform:scale(1.25)}
+  .reel-player:hover .reel-play{transform:scale(1.4)}
+  .nav-cta{display:flex;align-items:center;gap:18px}
+  .nav-reel{color:var(--red)!important;font-weight:500}
+  .nav-reel-m{display:none;font-size:13px;letter-spacing:.1em;text-transform:uppercase;font-weight:500;color:var(--red)}
+  section[id],header[id]{scroll-margin-top:70px}
+
   /* credits */
   .credit-list{list-style:none;border-top:1px solid var(--line)}
   .credit-list li{display:flex;justify-content:space-between;align-items:baseline;gap:24px;padding:26px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -200,6 +213,7 @@
 
   @media (max-width:960px){
     nav ul{display:none}
+    .nav-reel-m{display:inline}
     .about-grid{grid-template-columns:1fr;gap:48px}
     .exp-grid{grid-template-columns:repeat(2,1fr)}
     .grid-9x16{grid-template-columns:repeat(2,1fr)}
@@ -231,13 +245,14 @@
   <div class="wrap">
     <a href="#top" class="logo">TAIWO<span>.</span>OMOWUNI</a>
     <ul>
+      <li><a href="#showreel" class="nav-reel">▶ Showreel</a></li>
       <li><a href="#about">About</a></li>
       <li><a href="#expertise">Expertise</a></li>
       <li><a href="#credits">Credits</a></li>
       <li><a href="#work">Work</a></li>
       <li><a href="#contact">Contact</a></li>
     </ul>
-    <a href="mailto:oraclemediaent@gmail.com" class="btn btn-red">Hire me</a>
+    <div class="nav-cta"><a href="#showreel" class="nav-reel-m">▶ Showreel</a><a href="mailto:oraclemediaent@gmail.com" class="btn btn-red">Hire me</a></div>
   </div>
 </nav>
 
@@ -250,13 +265,27 @@
   </div>
   <div class="hero-sub"><div class="wrap">
     <div class="role"><b>//</b>Video Editor<br>Motion Designer</div>
-    <button class="btn btn-dark" data-open="showreel">▶ Watch showreel</button>
+    <a class="btn btn-dark" href="#showreel">▶ Watch showreel</a>
   </div></div>
 </header>
 
 <div class="marquee" aria-hidden="true">
   <div class="marquee-track" id="marquee"></div>
 </div>
+
+<!-- SHOWREEL -->
+<section class="reel" id="showreel">
+  <div class="wrap">
+    <div class="work-head reveal">
+      <div><div class="eyebrow">Showreel</div><h2>Watch the <em>reel</em></h2></div>
+      <div class="meta">Edits · Motion · Commercials<br>Selected work</div>
+    </div>
+    <div class="reel-player reveal" id="reelPlayer" role="button" tabindex="0" aria-label="Play showreel">
+      <img id="reelPoster" alt="Showreel" loading="lazy">
+      <span class="play reel-play"></span>
+    </div>
+  </div>
+</section>
 
 <!-- ABOUT -->
 <section class="about" id="about">
@@ -457,12 +486,35 @@ document.getElementById('sections').innerHTML = SECTIONS.map((s, si) => {
 const lb = document.getElementById('lb'), frame = document.getElementById('lbFrame'),
       cap = document.getElementById('lbCap'), inner = document.getElementById('lbInner');
 
+// YouTube player that never reaches YouTube's end screen of suggested videos:
+// it uses YouTube's own player API, limits suggestions to your channel (rel=0),
+// and the moment a video ends it removes the player and calls onEnd.
+let ytApi;
+function loadYT(){
+  if (!ytApi) ytApi = new Promise(res => {
+    if (window.YT && YT.Player) return res();
+    window.onYouTubeIframeAPIReady = res;
+    const t = document.createElement('script'); t.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(t);
+  });
+  return ytApi;
+}
+async function ytPlay(container, id, onEnd){
+  const slot = document.createElement('div'); slot.style.cssText = 'position:absolute;inset:0';
+  container.innerHTML = ''; container.appendChild(slot);
+  await loadYT();
+  const p = new YT.Player(slot, {
+    host: 'https://www.youtube-nocookie.com', videoId: id, width: '100%', height: '100%',
+    playerVars: { autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3, fs: 1 },
+    events: { onStateChange: e => { if (e.data === YT.PlayerState.ENDED) { try { p.destroy(); } catch(_){} onEnd && onEnd(); } } }
+  });
+  const f = container.querySelector('iframe'); if (f) f.setAttribute('allow', 'autoplay; fullscreen');
+  return p;
+}
+
 function embed(src){
   let m;
   if ((m = driveId(src)))
     return `<iframe src="https://drive.google.com/file/d/${m}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
-  if ((m = src.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/)))
-    return `<iframe src="https://www.youtube.com/embed/${m[1]}?autoplay=1&rel=0" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
   if ((m = src.match(/vimeo\.com\/(?:video\/)?(\d+)/)))
     return `<iframe src="https://player.vimeo.com/video/${m[1]}?autoplay=1" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
   if (/\.(mp4|webm|mov)$/i.test(src)) return `<video src="${src}" controls autoplay playsinline></video>`;
@@ -473,7 +525,9 @@ function openLB(key){
   const src = it.src || it.image;
   inner.classList.toggle('vertical', !!it.vertical);
   inner.classList.toggle('square', !!it.square);
-  frame.innerHTML = src ? embed(src) : `<div class="lb-empty">No video linked yet.<br>Add a YouTube, Vimeo or .mp4 link for “${it.title}” in the SECTIONS list.</div>`;
+  const yid = ytId(it.src);
+  if (yid) ytPlay(frame, yid, closeLB);
+  else frame.innerHTML = src ? embed(src) : `<div class="lb-empty">No video linked yet.<br>Add a YouTube, Vimeo or .mp4 link for “${it.title}” in the SECTIONS list.</div>`;
   cap.textContent = it.title + (it.client ? ' — ' + it.client : '');
   lb.classList.add('open'); document.body.style.overflow = 'hidden';
 }
@@ -491,6 +545,21 @@ document.querySelectorAll('.card video').forEach(v => {
   c.addEventListener('mouseenter', () => v.play().catch(()=>{}));
   c.addEventListener('mouseleave', () => { v.pause(); v.currentTime = .5; });
 });
+
+// inline showreel (loads the YouTube player only when clicked)
+(() => {
+  const box = document.getElementById('reelPlayer'), id = ytId(SHOWREEL.src);
+  if (!id) return;
+  const fb = function(){ this.onerror=this.onload=null; this.src=`https://i.ytimg.com/vi/${id}/hqdefault.jpg`; };
+  document.getElementById('reelPoster').onerror = fb;
+  document.getElementById('reelPoster').onload = function(){ if (this.naturalWidth <= 120) fb.call(this); else this.onload=null; };
+  document.getElementById('reelPoster').src = `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`;
+  let playing = false, poster = '';
+  const reset = () => { box.innerHTML = poster; box.style.cursor = 'pointer'; playing = false; };
+  const play = () => { if (playing) return; playing = true; poster = box.innerHTML; box.style.cursor = 'default'; ytPlay(box, id, reset); };
+  box.addEventListener('click', play);
+  box.addEventListener('keydown', e => { if (!playing && (e.key==='Enter'||e.key===' ')) { e.preventDefault(); play(); } });
+})();
 
 // nav + reveal
 const nav = document.getElementById('nav');
